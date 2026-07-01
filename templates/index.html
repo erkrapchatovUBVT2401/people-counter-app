@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Подсчет посетителей в магазине</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            max-width: 1000px;
+            width: 100%;
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            font-size: 2.2em;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 30px;
+        }
+        .upload-area {
+            border: 3px dashed #3498db;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            background: #f8f9fa;
+            transition: all 0.3s;
+        }
+        .upload-area:hover {
+            border-color: #2980b9;
+            background: #eaf2f8;
+        }
+        .upload-area input[type="file"] { display: none; }
+        .upload-label {
+            background: #3498db;
+            color: white;
+            padding: 12px 30px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: inline-block;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        .upload-label:hover {
+            background: #2980b9;
+            transform: scale(1.05);
+        }
+        .btn-group {
+            margin-top: 20px;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 12px 35px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: white;
+        }
+        .btn-primary { background: #27ae60; }
+        .btn-primary:hover { background: #219a52; transform: scale(1.05); }
+        .btn-primary:disabled { background: #95a5a6; cursor: not-allowed; transform: none; }
+        .btn-secondary { background: #8e44ad; }
+        .btn-secondary:hover { background: #7d3c98; transform: scale(1.05); }
+        .btn-danger { background: #e74c3c; }
+        .btn-danger:hover { background: #c0392b; transform: scale(1.05); }
+        .loading { display: none; text-align: center; font-size: 18px; color: #2c3e50; margin: 20px 0; }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 10px auto;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .result-area {
+            display: none;
+            margin-top: 30px;
+            padding-top: 30px;
+            border-top: 2px solid #ecf0f1;
+        }
+        .result-area.active { display: block; }
+        .result-image-container {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .result-image-container img {
+            max-width: 100%;
+            max-height: 600px;
+            border-radius: 12px;
+            border: 2px solid #ddd;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .stats {
+            background: #ecf0f1;
+            padding: 20px 30px;
+            border-radius: 12px;
+            text-align: center;
+            font-size: 20px;
+        }
+        .stats span {
+            color: #e74c3c;
+            font-size: 32px;
+            font-weight: bold;
+        }
+        .error {
+            color: #e74c3c;
+            text-align: center;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+        .history-section { margin-top: 30px; }
+        .history-section h2 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+        }
+        #historyList {
+            list-style: none;
+            padding: 0;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        #historyList li {
+            background: #f8f9fa;
+            padding: 12px 15px;
+            margin-bottom: 8px;
+            border-left: 4px solid #3498db;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .history-empty {
+            color: #7f8c8d;
+            font-style: italic;
+            text-align: center;
+            padding: 20px;
+        }
+        .clear-history {
+            margin-top: 10px;
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚶 Подсчет посетителей в магазине</h1>
+        <p class="subtitle">Загрузите изображение с камеры видеонаблюдения для автоматического подсчета людей</p>
+
+        <div class="upload-area">
+            <label for="imageInput" class="upload-label">📁 Выбрать изображение</label>
+            <input type="file" id="imageInput" accept="image/*">
+            <div class="btn-group">
+                <button id="processBtn" class="btn btn-primary">🔍 Запустить обработку</button>
+            </div>
+        </div>
+
+        <div id="loading" class="loading">
+            <div class="spinner"></div>
+            <p>⏳ Обработка изображения... Пожалуйста, подождите</p>
+        </div>
+        <div id="error" class="error"></div>
+
+        <div class="result-area" id="resultArea">
+            <h3 style="text-align:center; color:#2c3e50;">📊 Результат обработки</h3>
+            <div class="result-image-container">
+                <img id="resultImage" src="" alt="Результат обработки">
+            </div>
+            <div class="stats">
+                👥 Обнаружено посетителей: <span id="peopleCount">0</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="container history-section">
+        <h2>📜 История обработки</h2>
+        <div class="btn-group">
+            <button id="loadHistoryBtn" class="btn btn-secondary">📋 Показать историю</button>
+        </div>
+        <ul id="historyList">
+            <li class="history-empty">Нажмите кнопку, чтобы загрузить историю</li>
+        </ul>
+        <div class="clear-history">
+            <button id="clearHistoryBtn" class="btn btn-danger" style="padding: 8px 20px; font-size: 14px;">🗑️ Очистить историю</button>
+        </div>
+    </div>
+
+    <script>
+        const imageInput = document.getElementById('imageInput');
+        const processBtn = document.getElementById('processBtn');
+        const resultArea = document.getElementById('resultArea');
+        const resultImage = document.getElementById('resultImage');
+        const peopleCountSpan = document.getElementById('peopleCount');
+        const loadingDiv = document.getElementById('loading');
+        const errorDiv = document.getElementById('error');
+        const historyList = document.getElementById('historyList');
+        const loadHistoryBtn = document.getElementById('loadHistoryBtn');
+        const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+        // Отображение имени выбранного файла
+        imageInput.addEventListener('change', function() {
+            if (this.files && this.files[0]) {
+                const label = document.querySelector('.upload-label');
+                label.textContent = '📄 ' + this.files[0].name;
+                // Возвращаем исходный текст через 3 секунды
+                setTimeout(() => {
+                    if (imageInput.files && imageInput.files[0]) {
+                        label.textContent = '📄 ' + imageInput.files[0].name;
+                    }
+                }, 100);
+            }
+        });
+
+        async function processImage() {
+            const file = imageInput.files[0];
+            if (!file) {
+                alert('⚠️ Пожалуйста, выберите изображение.');
+                return;
+            }
+
+            resultArea.classList.remove('active');
+            errorDiv.textContent = '';
+            loadingDiv.style.display = 'block';
+            processBtn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('image', file);
+
+            try {
+                const response = await fetch('/process', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    resultImage.src = data.result_image_url + '?t=' + new Date().getTime();
+                    peopleCountSpan.textContent = data.people_count;
+                    resultArea.classList.add('active');
+                } else {
+                    errorDiv.textContent = '❌ Ошибка: ' + (data.error || 'Неизвестная ошибка');
+                }
+            } catch (error) {
+                errorDiv.textContent = '❌ Ошибка при отправке запроса: ' + error.message;
+            } finally {
+                loadingDiv.style.display = 'none';
+                processBtn.disabled = false;
+            }
+        }
+
+        async function loadHistory() {
+            try {
+                const response = await fetch('/history');
+                const history = await response.json();
+
+                if (history.length === 0) {
+                    historyList.innerHTML = '<li class="history-empty">📭 История пуста</li>';
+                    return;
+                }
+
+                historyList.innerHTML = '';
+                history.slice().reverse().forEach(item => {
+                    const li = document.createElement('li');
+                    const date = new Date(item.timestamp).toLocaleString('ru-RU');
+                    li.innerHTML = `
+                        <span>🕐 ${date}</span>
+                        <span style="font-weight:bold; color:#e74c3c;">👥 ${item.people_count} чел.</span>
+                    `;
+                    historyList.appendChild(li);
+                });
+            } catch (error) {
+                historyList.innerHTML = `<li style="color:#e74c3c;">❌ Ошибка: ${error.message}</li>`;
+            }
+        }
+
+        async function clearHistory() {
+            if (!confirm('Вы уверены, что хотите очистить всю историю?')) return;
+            
+            try {
+                const response = await fetch('/clear-history', { method: 'POST' });
+                const data = await response.json();
+                if (data.success) {
+                    historyList.innerHTML = '<li class="history-empty">📭 История очищена</li>';
+                }
+            } catch (error) {
+                alert('Ошибка при очистке истории: ' + error.message);
+            }
+        }
+
+        processBtn.addEventListener('click', processImage);
+        loadHistoryBtn.addEventListener('click', loadHistory);
+        clearHistoryBtn.addEventListener('click', clearHistory);
+
+        // Обработка Enter в поле загрузки
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && document.activeElement === imageInput) {
+                processImage();
+            }
+        });
+    </script>
+</body>
+</html>

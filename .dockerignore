@@ -1,0 +1,10 @@
+venv/
+__pycache__/
+*.pyc
+.git/
+*.log
+history.json
+.dockerignore
+Dockerfile
+*.md
+.gitignore
