@@ -84,8 +84,12 @@
         .btn-primary:disabled { background: #95a5a6; cursor: not-allowed; transform: none; }
         .btn-secondary { background: #8e44ad; }
         .btn-secondary:hover { background: #7d3c98; transform: scale(1.05); }
+        .btn-success { background: #2ecc71; }
+        .btn-success:hover { background: #27ae60; transform: scale(1.05); }
         .btn-danger { background: #e74c3c; }
         .btn-danger:hover { background: #c0392b; transform: scale(1.05); }
+        .btn-warning { background: #f39c12; }
+        .btn-warning:hover { background: #d68910; transform: scale(1.05); }
         .loading { display: none; text-align: center; font-size: 18px; color: #2c3e50; margin: 20px 0; }
         .spinner {
             border: 4px solid #f3f3f3;
@@ -119,14 +123,30 @@
             background: #ecf0f1;
             padding: 20px 30px;
             border-radius: 12px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
             text-align: center;
-            font-size: 20px;
         }
-        .stats span {
-            color: #e74c3c;
-            font-size: 32px;
+        .stat-item {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        .stat-item .label {
+            font-size: 14px;
+            color: #7f8c8d;
+            display: block;
+        }
+        .stat-item .value {
+            font-size: 24px;
             font-weight: bold;
+            color: #2c3e50;
         }
+        .stat-item .value.people { color: #e74c3c; }
+        .stat-item .value.time { color: #3498db; }
+        .stat-item .value.model { color: #8e44ad; font-size: 18px; }
         .error {
             color: #e74c3c;
             text-align: center;
@@ -153,6 +173,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
         }
         .history-empty {
             color: #7f8c8d;
@@ -160,10 +181,18 @@
             text-align: center;
             padding: 20px;
         }
-        .clear-history {
-            margin-top: 10px;
-            text-align: right;
+        .btn-export {
+            margin-top: 15px;
         }
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .badge-people { background: #e74c3c; color: white; }
+        .badge-time { background: #3498db; color: white; }
     </style>
 </head>
 <body>
@@ -191,7 +220,18 @@
                 <img id="resultImage" src="" alt="Результат обработки">
             </div>
             <div class="stats">
-                👥 Обнаружено посетителей: <span id="peopleCount">0</span>
+                <div class="stat-item">
+                    <span class="label">👥 Обнаружено людей</span>
+                    <span class="value people" id="peopleCount">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="label">⏱️ Время обработки</span>
+                    <span class="value time" id="processingTime">0 с</span>
+                </div>
+                <div class="stat-item">
+                    <span class="label">🧠 Используемая модель</span>
+                    <span class="value model" id="modelName">YOLOv8n</span>
+                </div>
             </div>
         </div>
     </div>
@@ -200,13 +240,11 @@
         <h2>📜 История обработки</h2>
         <div class="btn-group">
             <button id="loadHistoryBtn" class="btn btn-secondary">📋 Показать историю</button>
+            <button id="exportExcelBtn" class="btn btn-success">📊 Экспорт в Excel</button>
         </div>
         <ul id="historyList">
             <li class="history-empty">Нажмите кнопку, чтобы загрузить историю</li>
         </ul>
-        <div class="clear-history">
-            <button id="clearHistoryBtn" class="btn btn-danger" style="padding: 8px 20px; font-size: 14px;">🗑️ Очистить историю</button>
-        </div>
     </div>
 
     <script>
@@ -215,18 +253,18 @@
         const resultArea = document.getElementById('resultArea');
         const resultImage = document.getElementById('resultImage');
         const peopleCountSpan = document.getElementById('peopleCount');
+        const processingTimeSpan = document.getElementById('processingTime');
+        const modelNameSpan = document.getElementById('modelName');
         const loadingDiv = document.getElementById('loading');
         const errorDiv = document.getElementById('error');
         const historyList = document.getElementById('historyList');
         const loadHistoryBtn = document.getElementById('loadHistoryBtn');
-        const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+        const exportExcelBtn = document.getElementById('exportExcelBtn');
 
-        // Отображение имени выбранного файла
         imageInput.addEventListener('change', function() {
             if (this.files && this.files[0]) {
                 const label = document.querySelector('.upload-label');
                 label.textContent = '📄 ' + this.files[0].name;
-                // Возвращаем исходный текст через 3 секунды
                 setTimeout(() => {
                     if (imageInput.files && imageInput.files[0]) {
                         label.textContent = '📄 ' + imageInput.files[0].name;
@@ -261,6 +299,8 @@
                 if (response.ok && data.success) {
                     resultImage.src = data.result_image_url + '?t=' + new Date().getTime();
                     peopleCountSpan.textContent = data.people_count;
+                    processingTimeSpan.textContent = data.processing_time + ' с';
+                    modelNameSpan.textContent = data.model || 'YOLOv8n';
                     resultArea.classList.add('active');
                 } else {
                     errorDiv.textContent = '❌ Ошибка: ' + (data.error || 'Неизвестная ошибка');
@@ -289,7 +329,11 @@
                     const date = new Date(item.timestamp).toLocaleString('ru-RU');
                     li.innerHTML = `
                         <span>🕐 ${date}</span>
-                        <span style="font-weight:bold; color:#e74c3c;">👥 ${item.people_count} чел.</span>
+                        <span>
+                            <span class="badge badge-people">👥 ${item.people_count} чел.</span>
+                            <span class="badge badge-time">⏱️ ${item.processing_time || 0} с</span>
+                            <span style="font-size:12px;color:#7f8c8d;">🧠 ${item.model || 'YOLOv8n'}</span>
+                        </span>
                     `;
                     historyList.appendChild(li);
                 });
@@ -298,25 +342,39 @@
             }
         }
 
-        async function clearHistory() {
-            if (!confirm('Вы уверены, что хотите очистить всю историю?')) return;
-            
+        async function exportExcel() {
             try {
-                const response = await fetch('/clear-history', { method: 'POST' });
-                const data = await response.json();
-                if (data.success) {
-                    historyList.innerHTML = '<li class="history-empty">📭 История очищена</li>';
+                exportExcelBtn.textContent = '⏳ Загрузка...';
+                exportExcelBtn.disabled = true;
+                
+                const response = await fetch('/export/excel');
+                if (!response.ok) {
+                    const error = await response.json();
+                    alert('❌ Ошибка: ' + (error.error || 'Не удалось экспортировать'));
+                    return;
                 }
+                
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `history_${new Date().toISOString().slice(0,19).replace(/[:-]/g, '')}.xlsx`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
             } catch (error) {
-                alert('Ошибка при очистке истории: ' + error.message);
+                alert('❌ Ошибка экспорта: ' + error.message);
+            } finally {
+                exportExcelBtn.textContent = '📊 Экспорт в Excel';
+                exportExcelBtn.disabled = false;
             }
         }
 
         processBtn.addEventListener('click', processImage);
         loadHistoryBtn.addEventListener('click', loadHistory);
-        clearHistoryBtn.addEventListener('click', clearHistory);
+        exportExcelBtn.addEventListener('click', exportExcel);
 
-        // Обработка Enter в поле загрузки
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Enter' && document.activeElement === imageInput) {
                 processImage();
